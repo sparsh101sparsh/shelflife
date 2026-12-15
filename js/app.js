@@ -1,12 +1,128 @@
 import { byId, createId, formatShortDate, validateItemInput } from "./utilities.js";
 import { listStore, putRecord, removeRecord } from "./storage.js";
+import {
+  collectionNameById,
+  createCollectionRecord,
+  renameCollectionRecord,
+  unlinkCollectionFromItems,
+} from "./collection-manager.js";
+import { createTagRecord, resolveTagObjects, unlinkTagFromItems } from "./tag-manager.js";
 
-const state = { items: [] };
+const state = { items: [], collections: [], tags: [], activeTab: "library" };
+
+function switchTab(tabName) {
+  state.activeTab = tabName;
+  for (const btn of document.querySelectorAll("[data-tab]")) {
+    const active = btn.dataset.tab === tabName;
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+    const panel = byId(`tab-${btn.dataset.tab}`);
+    if (panel) panel.hidden = !active;
+  }
+}
+
+function renderTaxonomyControls() {
+  const select = byId("item-collection");
+  const prev = select.value;
+  select.textContent = "";
+  const noneOpt = document.createElement("option");
+  noneOpt.value = "";
+  noneOpt.textContent = "Unassigned";
+  select.appendChild(noneOpt);
+  for (const col of state.collections) {
+    const opt = document.createElement("option");
+    opt.value = col.id;
+    opt.textContent = col.name;
+    select.appendChild(opt);
+  }
+  select.value = prev;
+
+  const picker = byId("item-tag-picker");
+  picker.textContent = "";
+  for (const tag of state.tags) {
+    const lbl = document.createElement("label");
+    lbl.className = "tag-chip";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.value = tag.id;
+    const dot = document.createElement("span");
+    dot.className = "tag-dot";
+    dot.style.background = tag.color;
+    lbl.append(cb, dot, document.createTextNode(tag.name));
+    picker.appendChild(lbl);
+  }
+}
+
+function renderTaxonomyLists() {
+  const colList = byId("collections-list");
+  colList.textContent = "";
+  for (const col of state.collections) {
+    const li = document.createElement("li");
+    li.className = "compact-row";
+    const label = document.createElement("span");
+    const count = state.items.filter(i => i.collectionId === col.id).length;
+    label.textContent = `${col.name} (${count})`;
+    const actions = document.createElement("div");
+    const ren = document.createElement("button");
+    ren.type = "button";
+    ren.textContent = "Rename";
+    ren.addEventListener("click", async () => {
+      const next = window.prompt("Rename collection:", col.name);
+      if (!next) return;
+      const updated = renameCollectionRecord(col, next);
+      await putRecord("collections", updated);
+      state.collections = state.collections.map(c => (c.id === col.id ? updated : c));
+      renderAll();
+    });
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "Delete";
+    del.addEventListener("click", async () => {
+      await removeRecord("collections", col.id);
+      state.collections = state.collections.filter(c => c.id !== col.id);
+      const changed = unlinkCollectionFromItems(state.items, col.id);
+      for (let idx = 0; idx < changed.length; idx++) {
+        if (changed[idx] !== state.items[idx]) await putRecord("items", changed[idx]);
+      }
+      state.items = changed;
+      renderAll();
+    });
+    actions.append(ren, " ", del);
+    li.append(label, actions);
+    colList.appendChild(li);
+  }
+
+  const tagList = byId("tags-list");
+  tagList.textContent = "";
+  for (const tag of state.tags) {
+    const li = document.createElement("li");
+    li.className = "compact-row";
+    const left = document.createElement("span");
+    const dot = document.createElement("span");
+    dot.className = "tag-dot";
+    dot.style.background = tag.color;
+    const count = state.items.filter(i => (i.tagIds || []).includes(tag.id)).length;
+    left.append(dot, document.createTextNode(` ${tag.name} (${count})`));
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "Delete";
+    del.addEventListener("click", async () => {
+      await removeRecord("tags", tag.id);
+      state.tags = state.tags.filter(t => t.id !== tag.id);
+      const changed = unlinkTagFromItems(state.items, tag.id);
+      for (let idx = 0; idx < changed.length; idx++) {
+        if (changed[idx] !== state.items[idx]) await putRecord("items", changed[idx]);
+      }
+      state.items = changed;
+      renderAll();
+    });
+    li.append(left, del);
+    tagList.appendChild(li);
+  }
+}
 
 function renderItems() {
   const list = byId("items-list");
-  const count = byId("items-count");
-  count.textContent = String(state.items.length);
+  byId("items-count").textContent = String(state.items.length);
   list.textContent = "";
   if (!state.items.length) {
     const empty = document.createElement("li");
@@ -24,21 +140,34 @@ function renderItems() {
     title.textContent = item.title;
     const meta = document.createElement("p");
     meta.className = "item-meta";
-    const parts = [item.medium, item.creator || "Unknown creator"];
+    const colName = collectionNameById(state.collections, item.collectionId);
+    const parts = [item.medium, item.creator || "Unknown creator", colName];
     if (item.year) parts.push(String(item.year));
     parts.push(formatShortDate(item.createdAt));
     meta.textContent = parts.join(" / ");
+    const chips = document.createElement("div");
+    chips.className = "chip-row";
     const badge = document.createElement("span");
     badge.className = "badge";
     badge.textContent = item.status;
-    info.append(title, meta, badge);
+    chips.appendChild(badge);
+    for (const tag of resolveTagObjects(state.tags, item.tagIds)) {
+      const chip = document.createElement("span");
+      chip.className = "tag-chip";
+      const dot = document.createElement("span");
+      dot.className = "tag-dot";
+      dot.style.background = tag.color;
+      chip.append(dot, document.createTextNode(tag.name));
+      chips.appendChild(chip);
+    }
+    info.append(title, meta, chips);
     const del = document.createElement("button");
     del.type = "button";
     del.textContent = "Delete";
     del.addEventListener("click", async () => {
       await removeRecord("items", item.id);
       state.items = state.items.filter(x => x.id !== item.id);
-      renderItems();
+      renderAll();
     });
     li.append(info, del);
     list.appendChild(li);
@@ -46,8 +175,42 @@ function renderItems() {
 }
 
 async function init() {
-  state.items = (await listStore("items")).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  renderItems();
+  const [items, collections, tags] = await Promise.all([
+    listStore("items"),
+    listStore("collections"),
+    listStore("tags"),
+  ]);
+  state.items = items.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  state.collections = collections.sort((a, b) => a.name.localeCompare(b.name));
+  state.tags = tags.sort((a, b) => a.name.localeCompare(b.name));
+  renderAll();
+
+  for (const btn of document.querySelectorAll("[data-tab]")) {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  }
+
+  byId("collection-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const col = createCollectionRecord(byId("collection-name").value);
+    if (!col) return;
+    await putRecord("collections", col);
+    state.collections.push(col);
+    state.collections.sort((a, b) => a.name.localeCompare(b.name));
+    event.target.reset();
+    renderAll();
+  });
+
+  byId("tag-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const tag = createTagRecord(byId("tag-name").value, byId("tag-color").value);
+    if (!tag) return;
+    await putRecord("tags", tag);
+    state.tags.push(tag);
+    state.tags.sort((a, b) => a.name.localeCompare(b.name));
+    event.target.reset();
+    renderAll();
+  });
+
   byId("item-form").addEventListener("submit", async event => {
     event.preventDefault();
     const check = validateItemInput({
@@ -63,12 +226,13 @@ async function init() {
       msg.textContent = check.error;
       return;
     }
+    const tagIds = Array.from(byId("item-tag-picker").querySelectorAll("input:checked")).map(el => el.value);
     const now = new Date().toISOString();
     const record = {
       id: createId("itm"),
       ...check.value,
-      collectionId: null,
-      tagIds: [],
+      collectionId: byId("item-collection").value || null,
+      tagIds,
       createdAt: now,
       updatedAt: now,
       lastRevisitedAt: null,
@@ -78,8 +242,14 @@ async function init() {
     state.items.unshift(record);
     event.target.reset();
     msg.textContent = `Saved "${record.title}".`;
-    renderItems();
+    renderAll();
   });
 }
 
 init();
+function renderAll() {
+  renderTaxonomyControls();
+  renderTaxonomyLists();
+  renderItems();
+}
+
