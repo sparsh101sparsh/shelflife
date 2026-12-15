@@ -1,0 +1,53 @@
+.nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+  background: #1c212b;
+  border: 1px solid #303846;
+  border-radius: 6px;
+  padding: 7px 11px;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: #4f6b94; }
+button[aria-pressed="true"], button.primary {
+  background: #23406b;
+  border-color: #4d7ec7;
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.panel {
+  background: #171b22;
+  border: 1px solid #262c36;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.panel h2 { margin: 0 0 12px; font-size: 1.05rem; }
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #b7c0ce; }
+.form-actions { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.status-msg { font-size: 0.85rem; color: #9aa5b5; margin: 0; }
+.item-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.item-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: #1c212b;
+  border: 1px solid #2b3340;
+  border-radius: 6px;
+}
+.item-title { font-weight: 600; margin: 0 0 4px; }
+.item-meta { margin: 0; font-size: 0.84rem; color: #9aa5b5; }
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #394457;
+  background: #222936;
+}

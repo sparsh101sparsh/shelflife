@@ -1,0 +1,21 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background: #12151a;
+  color: #e7ebf0;
+  line-height: 1.45;
+}
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid #262c36;
+  background: #171b22;
+}
+.masthead h1 { margin: 0; font-size: 1.25rem; }
+.masthead p { margin: 2px 0 0; font-size: 0.85rem; color: #9aa5b5; }
+main { max-width: 1120px; margin: 0 auto; padding: 18px 20px 40px; }
