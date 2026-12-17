@@ -7,8 +7,12 @@ import {
   unlinkCollectionFromItems,
 } from "./collection-manager.js";
 import { createTagRecord, resolveTagObjects, unlinkTagFromItems } from "./tag-manager.js";
+import { filterAndSortItems } from "./search-filter.js";
 
-const state = { items: [], collections: [], tags: [], activeTab: "library" };
+const state = {
+  items: [], collections: [], tags: [], activeTab: "library",
+  filters: { query: "", collectionId: "", tagId: "", status: "", sortBy: "newest" },
+};
 
 function switchTab(tabName) {
   state.activeTab = tabName;
@@ -120,18 +124,34 @@ function renderTaxonomyLists() {
   }
 }
 
+function renderFilterSelects() {
+  const colSel = byId("filter-collection");
+  const curCol = colSel.value;
+  colSel.textContent = "";
+  colSel.append(new Option("All collections", ""), new Option("Unassigned", "__none__"));
+  for (const c of state.collections) colSel.append(new Option(c.name, c.id));
+  colSel.value = curCol;
+  const tagSel = byId("filter-tag");
+  const curTag = tagSel.value;
+  tagSel.textContent = "";
+  tagSel.append(new Option("All tags", ""));
+  for (const t of state.tags) tagSel.append(new Option(t.name, t.id));
+  tagSel.value = curTag;
+}
+
 function renderItems() {
+  const visible = filterAndSortItems(state.items, state.filters);
   const list = byId("items-list");
-  byId("items-count").textContent = String(state.items.length);
+  byId("items-count").textContent = `${visible.length} / ${state.items.length}`;
   list.textContent = "";
-  if (!state.items.length) {
+  if (!visible.length) {
     const empty = document.createElement("li");
     empty.className = "status-msg";
-    empty.textContent = "No archive items saved yet.";
+    empty.textContent = state.items.length ? "No items match the current filters." : "No archive items saved yet.";
     list.appendChild(empty);
     return;
   }
-  for (const item of state.items) {
+  for (const item of visible) {
     const li = document.createElement("li");
     li.className = "item-card";
     const info = document.createElement("div");
@@ -176,6 +196,7 @@ function renderItems() {
 
 async function init() {
   const [items, collections, tags] = await Promise.all([
+  renderFilterSelects();
     listStore("items"),
     listStore("collections"),
     listStore("tags"),
@@ -194,6 +215,11 @@ async function init() {
     const col = createCollectionRecord(byId("collection-name").value);
     if (!col) return;
     await putRecord("collections", col);
+  byId("filter-query").addEventListener("input", e => { state.filters.query = e.target.value; renderItems(); });
+  byId("filter-collection").addEventListener("change", e => { state.filters.collectionId = e.target.value; renderItems(); });
+  byId("filter-tag").addEventListener("change", e => { state.filters.tagId = e.target.value; renderItems(); });
+  byId("filter-status").addEventListener("change", e => { state.filters.status = e.target.value; renderItems(); });
+  byId("sort-order").addEventListener("change", e => { state.filters.sortBy = e.target.value; renderItems(); });
     state.collections.push(col);
     state.collections.sort((a, b) => a.name.localeCompare(b.name));
     event.target.reset();

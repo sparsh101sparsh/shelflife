@@ -57,6 +57,23 @@
       <section class="panel" aria-labelledby="items-heading">
         <h2 id="items-heading">Archive items (<span id="items-count">0</span>)</h2>
         <ul id="items-list" class="item-list"></ul>
+        <div class="filter-bar">
+          <input id="filter-query" type="search" placeholder="Search title, creator, source...">
+          <select id="filter-collection" aria-label="Filter by collection"><option value="">All collections</option></select>
+          <select id="filter-tag" aria-label="Filter by tag"><option value="">All tags</option></select>
+          <select id="filter-status" aria-label="Filter by status">
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="archived">Archived</option>
+            <option value="wishlist">Wishlist</option>
+          </select>
+          <select id="sort-order" aria-label="Sort items">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="title">Title A-Z</option>
+            <option value="revisited">Recently revisited</option>
+          </select>
+        </div>
       </section>
     </section>
     <section id="tab-taxonomy" hidden>
