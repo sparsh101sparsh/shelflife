@@ -8,9 +8,11 @@ import {
 } from "./collection-manager.js";
 import { createTagRecord, resolveTagObjects, unlinkTagFromItems } from "./tag-manager.js";
 import { filterAndSortItems } from "./search-filter.js";
+import { createNoteRecord, groupNotesByItem } from "./notes-manager.js";
 
 const state = {
-  items: [], collections: [], tags: [], activeTab: "library",
+  items: [], collections: [], tags: [], notes: [], activeTab: "library",
+  selectedItemId: null,
   filters: { query: "", collectionId: "", tagId: "", status: "", sortBy: "newest" },
 };
 
@@ -140,7 +142,8 @@ function renderFilterSelects() {
 }
 
 function renderItems() {
-  const visible = filterAndSortItems(state.items, state.filters);
+  const notesByItem = groupNotesByItem(state.notes);
+  const visible = filterAndSortItems(state.items, state.filters, notesByItem);
   const list = byId("items-list");
   byId("items-count").textContent = `${visible.length} / ${state.items.length}`;
   list.textContent = "";
@@ -181,21 +184,87 @@ function renderItems() {
       chips.appendChild(chip);
     }
     info.append(title, meta, chips);
+    const itemNotes = notesByItem.get(item.id) || [];
+    if (itemNotes.length) {
+      const nb = document.createElement("span");
+      nb.className = "badge";
+      nb.textContent = `${itemNotes.length} notes`;
+      chips.appendChild(nb);
+    }
+    const actions = document.createElement("div");
+    const openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.textContent = "Details";
+    openBtn.addEventListener("click", () => openDrawer(item.id));
     const del = document.createElement("button");
     del.type = "button";
     del.textContent = "Delete";
     del.addEventListener("click", async () => {
       await removeRecord("items", item.id);
+      for (const n of state.notes.filter(x => x.itemId === item.id)) await removeRecord("notes", n.id);
+      state.notes = state.notes.filter(x => x.itemId !== item.id);
       state.items = state.items.filter(x => x.id !== item.id);
+      if (state.selectedItemId === item.id) closeDrawer();
       renderAll();
     });
-    li.append(info, del);
+    actions.append(openBtn, " ", del);
+    li.append(info, actions);
     list.appendChild(li);
   }
 }
 
+function openDrawer(itemId) {
+  state.selectedItemId = itemId;
+  renderDrawer();
+  byId("detail-backdrop").hidden = false;
+}
+
+function closeDrawer() {
+  state.selectedItemId = null;
+  byId("detail-backdrop").hidden = true;
+}
+
+function renderDrawer() {
+  const item = state.items.find(i => i.id === state.selectedItemId);
+  if (!item) return;
+  byId("drawer-title").textContent = item.title;
+  byId("drawer-meta").textContent = `${item.medium} / ${item.creator || "Unknown creator"} / Added ${formatShortDate(item.createdAt)}`;
+  byId("drawer-status").value = item.status;
+  const colSel = byId("drawer-collection");
+  colSel.textContent = "";
+  colSel.append(new Option("Unassigned", ""));
+  for (const c of state.collections) colSel.append(new Option(c.name, c.id));
+  colSel.value = item.collectionId || "";
+  const notesBox = byId("drawer-notes");
+  notesBox.textContent = "";
+  const itemNotes = (groupNotesByItem(state.notes).get(item.id) || []);
+  for (const note of itemNotes) {
+    const card = document.createElement("div");
+    card.className = "note-card";
+    const p = document.createElement("p");
+    p.textContent = note.body;
+    const row = document.createElement("div");
+    row.className = "compact-row";
+    const ts = document.createElement("span");
+    ts.className = "note-time";
+    ts.textContent = formatShortDate(note.createdAt);
+    const rm = document.createElement("button");
+    rm.type = "button";
+    rm.textContent = "Remove";
+    rm.addEventListener("click", async () => {
+      await removeRecord("notes", note.id);
+      state.notes = state.notes.filter(n => n.id !== note.id);
+      renderDrawer();
+      renderItems();
+    });
+    row.append(ts, rm);
+    card.append(p, row);
+    notesBox.appendChild(card);
+  }
+}
+
 async function init() {
-  const [items, collections, tags] = await Promise.all([
+  const [items, collections, tags, notes] = await Promise.all([
   renderFilterSelects();
     listStore("items"),
     listStore("collections"),
@@ -206,10 +275,12 @@ async function init() {
   state.tags = tags.sort((a, b) => a.name.localeCompare(b.name));
   renderAll();
 
+    listStore("notes"),
   for (const btn of document.querySelectorAll("[data-tab]")) {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   }
 
+  state.notes = notes;
   byId("collection-form").addEventListener("submit", async event => {
     event.preventDefault();
     const col = createCollectionRecord(byId("collection-name").value);
@@ -220,6 +291,34 @@ async function init() {
   byId("filter-tag").addEventListener("change", e => { state.filters.tagId = e.target.value; renderItems(); });
   byId("filter-status").addEventListener("change", e => { state.filters.status = e.target.value; renderItems(); });
   byId("sort-order").addEventListener("change", e => { state.filters.sortBy = e.target.value; renderItems(); });
+  byId("drawer-close").addEventListener("click", closeDrawer);
+  byId("detail-backdrop").addEventListener("click", e => { if (e.target.id === "detail-backdrop") closeDrawer(); });
+  byId("drawer-status").addEventListener("change", async e => {
+    const item = state.items.find(i => i.id === state.selectedItemId);
+    if (!item) return;
+    item.status = e.target.value;
+    item.updatedAt = new Date().toISOString();
+    await putRecord("items", item);
+    renderAll();
+  });
+  byId("drawer-collection").addEventListener("change", async e => {
+    const item = state.items.find(i => i.id === state.selectedItemId);
+    if (!item) return;
+    item.collectionId = e.target.value || null;
+    item.updatedAt = new Date().toISOString();
+    await putRecord("items", item);
+    renderAll();
+  });
+  byId("note-form").addEventListener("submit", async event => {
+    event.preventDefault(); 
+    const note = createNoteRecord(state.selectedItemId, byId("note-body").value);
+    if (!note) return;
+    await putRecord("notes", note);
+    state.notes.push(note);
+    event.target.reset();
+    renderDrawer();
+    renderItems();
+  });
     state.collections.push(col);
     state.collections.sort((a, b) => a.name.localeCompare(b.name));
     event.target.reset();
