@@ -114,6 +114,19 @@
           </label>
         </div>
         <p id="backup-status" class="status-msg" role="status"></p>
+        <form id="prefs-form" class="form-actions" style="margin-top:10px">
+          <label>Memory Lane interval (days) <input id="pref-interval" type="number" min="1" max="365" value="30"></label>
+          <label>Default sort
+            <select id="pref-sort">
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="title">Title</option>
+              <option value="revisited">Revisited</option>
+            </select>
+          </label>
+          <label>Backup prefix <input id="pref-prefix" type="text" maxlength="40" value="shelflife-backup"></label>
+          <button type="submit">Save preferences</button>
+        </form>
         <div id="backup-preview" class="preview-box" hidden>
           <strong>Pre-restore diff preview</strong>
           <div id="backup-preview-grid" class="preview-grid"></div>

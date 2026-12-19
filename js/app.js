@@ -13,6 +13,7 @@ import { buildTimelineEvents, groupEventsByMonth } from "./timeline-view.js";
 import { createRevisitRecord, pickMemoryLaneItems } from "./memory-lane.js";
 import { applyBackupPlan, buildBackupPayload, parseBackupText, previewBackupRestore } from "./backup-manager.js";
 import { computeArchiveStats } from "./stats-panel.js";
+import { loadPreferences, savePreferences } from "./preferences.js";
 
 const state = {
   items: [], collections: [], tags: [], notes: [], revisits: [], activeTab: "library",
@@ -414,6 +415,16 @@ async function init() {
   renderStats();
     listStore("tags"),
   ]);
+function applyPrefs(prefs) {
+  state.revisitIntervalDays = prefs.revisitIntervalDays;
+  state.backupPrefix = prefs.backupPrefix;
+  state.filters.sortBy = prefs.sortBy;
+  byId("sort-order").value = prefs.sortBy;
+  byId("pref-interval").value = String(prefs.revisitIntervalDays);
+  byId("pref-sort").value = prefs.sortBy;
+  byId("pref-prefix").value = prefs.backupPrefix;
+}
+
   state.items = items.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
   state.collections = collections.sort((a, b) => a.name.localeCompare(b.name));
   state.tags = tags.sort((a, b) => a.name.localeCompare(b.name));
@@ -427,6 +438,7 @@ async function init() {
 
   state.notes = notes;
   state.revisits = revisits;
+  applyPrefs(loadPreferences());
   byId("collection-form").addEventListener("submit", async event => {
     event.preventDefault();
     const col = createCollectionRecord(byId("collection-name").value);
@@ -464,6 +476,25 @@ async function init() {
     renderBackupPreview();
   });
   byId("restore-strategy").addEventListener("change", renderBackupPreview);
+  byId("prefs-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const saved = savePreferences({
+      revisitIntervalDays: byId("pref-interval").value,
+      sortBy: byId("pref-sort").value,
+      backupPrefix: byId("pref-prefix").value,
+    });
+    applyPrefs(saved);
+    renderAll();
+    byId("backup-status").textContent = "Preferences saved.";
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && state.selectedItemId) closeDrawer();
+    if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) {
+      e.preventDefault();
+      switchTab("library");
+      byId("filter-query").focus();
+    }
+  });
   byId("cancel-restore").addEventListener("click", () => {
     state.pendingBackup = null;
     byId("import-backup-file").value = "";
