@@ -12,6 +12,7 @@ import { createNoteRecord, groupNotesByItem } from "./notes-manager.js";
 import { buildTimelineEvents, groupEventsByMonth } from "./timeline-view.js";
 import { createRevisitRecord, pickMemoryLaneItems } from "./memory-lane.js";
 import { applyBackupPlan, buildBackupPayload, parseBackupText, previewBackupRestore } from "./backup-manager.js";
+import { computeArchiveStats } from "./stats-panel.js";
 
 const state = {
   items: [], collections: [], tags: [], notes: [], revisits: [], activeTab: "library",
@@ -382,6 +383,27 @@ function renderBackupPreview() {
   box.hidden = false;
 }
 
+function renderStats() {
+  const box = byId("archive-stats");
+  if (!box) return;
+  const st = computeArchiveStats(state);
+  const cells = [
+    `Items: ${st.total}`,
+    `Archived: ${st.archived} (${st.archivedShare}%)`,
+    `Collections: ${st.collections} (${st.uncollected} unassigned)`,
+    `Tags: ${st.tags} (${st.unusedTags} unused)`,
+    `Notes: ${st.notes}`,
+    `Revisits: ${st.revisits} (${st.revisitedItems} items)`,
+  ];
+  box.textContent = "";
+  for (const label of cells) {
+    const div = document.createElement("div");
+    div.className = "note-card";
+    div.textContent = label;
+    box.appendChild(div);
+  }
+}
+
 async function init() {
   const [items, collections, tags, notes, revisits] = await Promise.all([
   renderFilterSelects();
@@ -389,6 +411,7 @@ async function init() {
     listStore("collections"),
   renderTimeline();
   renderMemoryLane();
+  renderStats();
     listStore("tags"),
   ]);
   state.items = items.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
