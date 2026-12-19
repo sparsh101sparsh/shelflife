@@ -16,6 +16,7 @@
       <button type="button" data-tab="library" aria-pressed="true">Library</button>
       <button type="button" data-tab="taxonomy" aria-pressed="false">Collections &amp; Tags</button>
       <button type="button" data-tab="timeline" aria-pressed="false">Timeline</button>
+      <button type="button" data-tab="memory" aria-pressed="false">Memory Lane</button>
     </nav>
   </header>
   <main>
@@ -85,6 +86,13 @@
           <select id="timeline-collection" aria-label="Filter timeline by collection"><option value="">All collections</option></select>
         </div>
         <div id="timeline-container"></div>
+      </section>
+    </section>
+    <section id="tab-memory" hidden>
+      <section class="panel" aria-labelledby="memory-heading">
+        <h2 id="memory-heading">Memory Lane revisits</h2>
+        <p class="status-msg">Items due for a spaced revisit based on age and last reflection.</p>
+        <ul id="memory-list" class="item-list" style="margin-top:12px"></ul>
       </section>
     </section>
       <div class="split-grid">

@@ -10,10 +10,12 @@ import { createTagRecord, resolveTagObjects, unlinkTagFromItems } from "./tag-ma
 import { filterAndSortItems } from "./search-filter.js";
 import { createNoteRecord, groupNotesByItem } from "./notes-manager.js";
 import { buildTimelineEvents, groupEventsByMonth } from "./timeline-view.js";
+import { createRevisitRecord, pickMemoryLaneItems } from "./memory-lane.js";
 
 const state = {
   items: [], collections: [], tags: [], notes: [], revisits: [], activeTab: "library",
   selectedItemId: null,
+  revisitIntervalDays: 30,
   filters: { query: "", collectionId: "", tagId: "", status: "", sortBy: "newest" },
 };
 
@@ -318,12 +320,56 @@ function renderTimeline() {
   }
 }
 
+function renderMemoryLane() {
+  const list = byId("memory-list");
+  list.textContent = "";
+  const picks = pickMemoryLaneItems(state.items, { intervalDays: state.revisitIntervalDays });
+  if (!picks.length) {
+    const empty = document.createElement("li");
+    empty.className = "status-msg";
+    empty.textContent = "No items due in Memory Lane yet.";
+    list.appendChild(empty);
+    return;
+  }
+  for (const { item, score } of picks) {
+    const li = document.createElement("li");
+    li.className = "item-card";
+    const info = document.createElement("div");
+    const title = document.createElement("p");
+    title.className = "item-title";
+    title.textContent = item.title;
+    const meta = document.createElement("p");
+    meta.className = "item-meta";
+    const last = item.lastRevisitedAt ? `Last revisited ${formatShortDate(item.lastRevisitedAt)}` : "Never revisited";
+    meta.textContent = `${item.medium} / ${last} / Priority ${score}`;
+    info.append(title, meta);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "primary";
+    btn.textContent = "Mark revisited";
+    btn.addEventListener("click", async () => {
+      const noteText = window.prompt("Optional revisit reflection:", "") || "";
+      const rev = createRevisitRecord(item.id, noteText);
+      if (!rev) return;
+      item.lastRevisitedAt = rev.visitedAt;
+      item.revisitCount = (item.revisitCount || 0) + 1;
+      item.updatedAt = rev.visitedAt;
+      await Promise.all([putRecord("revisits", rev), putRecord("items", item)]);
+      state.revisits.push(rev);
+      renderAll();
+    });
+    li.append(info, btn);
+    list.appendChild(li);
+  }
+}
+
 async function init() {
-  const [items, collections, tags, notes] = await Promise.all([
+  const [items, collections, tags, notes, revisits] = await Promise.all([
   renderFilterSelects();
     listStore("items"),
     listStore("collections"),
   renderTimeline();
+  renderMemoryLane();
     listStore("tags"),
   ]);
   state.items = items.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
@@ -332,11 +378,13 @@ async function init() {
   renderAll();
 
     listStore("notes"),
+    listStore("revisits"),
   for (const btn of document.querySelectorAll("[data-tab]")) {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   }
 
   state.notes = notes;
+  state.revisits = revisits;
   byId("collection-form").addEventListener("submit", async event => {
     event.preventDefault();
     const col = createCollectionRecord(byId("collection-name").value);
