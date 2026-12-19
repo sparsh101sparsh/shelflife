@@ -1,5 +1,5 @@
 import { byId, createId, formatShortDate, validateItemInput } from "./utilities.js";
-import { listStore, putRecord, removeRecord } from "./storage.js";
+import { listStore, putRecord, removeRecord, replaceStore } from "./storage.js";
 import {
   collectionNameById,
   createCollectionRecord,
@@ -11,11 +11,14 @@ import { filterAndSortItems } from "./search-filter.js";
 import { createNoteRecord, groupNotesByItem } from "./notes-manager.js";
 import { buildTimelineEvents, groupEventsByMonth } from "./timeline-view.js";
 import { createRevisitRecord, pickMemoryLaneItems } from "./memory-lane.js";
+import { applyBackupPlan, buildBackupPayload, parseBackupText, previewBackupRestore } from "./backup-manager.js";
 
 const state = {
   items: [], collections: [], tags: [], notes: [], revisits: [], activeTab: "library",
   selectedItemId: null,
   revisitIntervalDays: 30,
+  pendingBackup: null,
+  backupPrefix: "shelflife-backup",
   filters: { query: "", collectionId: "", tagId: "", status: "", sortBy: "newest" },
 };
 
@@ -363,6 +366,22 @@ function renderMemoryLane() {
   }
 }
 
+function renderBackupPreview() {
+  const box = byId("backup-preview");
+  if (!state.pendingBackup) { box.hidden = true; return; }
+  const mode = byId("restore-strategy").value;
+  const diff = previewBackupRestore(state, state.pendingBackup, mode);
+  const grid = byId("backup-preview-grid");
+  grid.textContent = "";
+  for (const [storeName, info] of Object.entries(diff.stores)) {
+    const cell = document.createElement("div");
+    cell.className = "note-card";
+    cell.textContent = `${storeName}: +${info.added} new, ${info.updated} updated, ${info.unchanged} same, -${info.removed} removed`;
+    grid.appendChild(cell);
+  }
+  box.hidden = false;
+}
+
 async function init() {
   const [items, collections, tags, notes, revisits] = await Promise.all([
   renderFilterSelects();
@@ -396,6 +415,53 @@ async function init() {
   byId("filter-status").addEventListener("change", e => { state.filters.status = e.target.value; renderItems(); });
   byId("sort-order").addEventListener("change", e => { state.filters.sortBy = e.target.value; renderItems(); });
   byId("timeline-collection").addEventListener("change", renderTimeline);
+  byId("export-backup").addEventListener("click", () => {
+    const payload = buildBackupPayload(state);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${state.backupPrefix}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    byId("backup-status").textContent = "Backup JSON downloaded.";
+  });
+  byId("import-backup-file").addEventListener("change", async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const parsed = parseBackupText(await file.text());
+    if (!parsed.ok) {
+      state.pendingBackup = null;
+      byId("backup-status").textContent = parsed.error;
+      renderBackupPreview();
+      return;
+    }
+    state.pendingBackup = parsed.payload;
+    byId("backup-status").textContent = `Loaded backup (${file.name}). Review changes below before applying.`;
+    renderBackupPreview();
+  });
+  byId("restore-strategy").addEventListener("change", renderBackupPreview);
+  byId("cancel-restore").addEventListener("click", () => {
+    state.pendingBackup = null;
+    byId("import-backup-file").value = "";
+    renderBackupPreview();
+  });
+  byId("confirm-restore").addEventListener("click", async () => {
+    if (!state.pendingBackup) return;
+    const mode = byId("restore-strategy").value;
+    const next = applyBackupPlan(state, state.pendingBackup, mode);
+    await Promise.all(Object.entries(next).map(([k, recs]) => replaceStore(k, recs)));
+    state.items = next.items.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+    state.collections = next.collections.sort((a, b) => a.name.localeCompare(b.name));
+    state.tags = next.tags.sort((a, b) => a.name.localeCompare(b.name));
+    state.notes = next.notes;
+    state.revisits = next.revisits;
+    state.pendingBackup = null;
+    byId("import-backup-file").value = "";
+    byId("backup-status").textContent = `Restore applied (${mode}).`;
+    renderBackupPreview();
+    renderAll();
+  });
   byId("drawer-close").addEventListener("click", closeDrawer);
   byId("detail-backdrop").addEventListener("click", e => { if (e.target.id === "detail-backdrop") closeDrawer(); });
   byId("drawer-status").addEventListener("change", async e => {

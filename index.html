@@ -17,6 +17,7 @@
       <button type="button" data-tab="taxonomy" aria-pressed="false">Collections &amp; Tags</button>
       <button type="button" data-tab="timeline" aria-pressed="false">Timeline</button>
       <button type="button" data-tab="memory" aria-pressed="false">Memory Lane</button>
+      <button type="button" data-tab="backup" aria-pressed="false">Backup</button>
     </nav>
   </header>
   <main>
@@ -93,6 +94,30 @@
         <h2 id="memory-heading">Memory Lane revisits</h2>
         <p class="status-msg">Items due for a spaced revisit based on age and last reflection.</p>
         <ul id="memory-list" class="item-list" style="margin-top:12px"></ul>
+      </section>
+    </section>
+    <section id="tab-backup" hidden>
+      <section class="panel" aria-labelledby="backup-heading">
+        <h2 id="backup-heading">Export &amp; previewed restore</h2>
+        <div class="form-actions">
+          <button type="button" id="export-backup" class="primary">Download JSON backup</button>
+          <label>Restore file <input id="import-backup-file" type="file" accept=".json,application/json"></label>
+          <label>Strategy
+            <select id="restore-strategy">
+              <option value="merge">Merge by ID</option>
+              <option value="replace">Replace archive</option>
+            </select>
+          </label>
+        </div>
+        <p id="backup-status" class="status-msg" role="status"></p>
+        <div id="backup-preview" class="preview-box" hidden>
+          <strong>Pre-restore diff preview</strong>
+          <div id="backup-preview-grid" class="preview-grid"></div>
+          <div class="form-actions">
+            <button type="button" id="confirm-restore" class="primary">Apply restore</button>
+            <button type="button" id="cancel-restore">Cancel</button>
+          </div>
+        </div>
       </section>
     </section>
       <div class="split-grid">
