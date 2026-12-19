@@ -9,9 +9,10 @@ import {
 import { createTagRecord, resolveTagObjects, unlinkTagFromItems } from "./tag-manager.js";
 import { filterAndSortItems } from "./search-filter.js";
 import { createNoteRecord, groupNotesByItem } from "./notes-manager.js";
+import { buildTimelineEvents, groupEventsByMonth } from "./timeline-view.js";
 
 const state = {
-  items: [], collections: [], tags: [], notes: [], activeTab: "library",
+  items: [], collections: [], tags: [], notes: [], revisits: [], activeTab: "library",
   selectedItemId: null,
   filters: { query: "", collectionId: "", tagId: "", status: "", sortBy: "newest" },
 };
@@ -263,11 +264,66 @@ function renderDrawer() {
   }
 }
 
+function renderTimeline() {
+  const sel = byId("timeline-collection");
+  const cur = sel.value;
+  sel.textContent = "";
+  sel.append(new Option("All collections", ""));
+  for (const c of state.collections) sel.append(new Option(c.name, c.id));
+  sel.value = cur;
+  const events = buildTimelineEvents({
+    items: state.items,
+    notes: state.notes,
+    revisits: state.revisits,
+    collectionId: sel.value,
+  });
+  const box = byId("timeline-container");
+  box.textContent = "";
+  const groups = groupEventsByMonth(events);
+  if (!groups.length) {
+    const empty = document.createElement("p");
+    empty.className = "status-msg";
+    empty.textContent = "No timeline events recorded yet.";
+    box.appendChild(empty);
+    return;
+  }
+  for (const grp of groups) {
+    const wrap = document.createElement("div");
+    wrap.className = "timeline-group";
+    const h3 = document.createElement("h3");
+    h3.textContent = grp.label;
+    const ul = document.createElement("ul");
+    ul.className = "timeline-list";
+    for (const ev of grp.events) {
+      const li = document.createElement("li");
+      li.className = "timeline-event";
+      const head = document.createElement("div");
+      head.className = "timeline-event-head";
+      const titleBtn = document.createElement("button");
+      titleBtn.type = "button";
+      titleBtn.textContent = ev.title;
+      titleBtn.addEventListener("click", () => openDrawer(ev.itemId));
+      const meta = document.createElement("span");
+      meta.className = "status-msg";
+      meta.textContent = `${ev.type} / ${formatShortDate(ev.date)}`;
+      head.append(titleBtn, meta);
+      const p = document.createElement("p");
+      p.className = "item-meta";
+      p.textContent = ev.detail;
+      li.append(head, p);
+      ul.appendChild(li);
+    }
+    wrap.append(h3, ul);
+    box.appendChild(wrap);
+  }
+}
+
 async function init() {
   const [items, collections, tags, notes] = await Promise.all([
   renderFilterSelects();
     listStore("items"),
     listStore("collections"),
+  renderTimeline();
     listStore("tags"),
   ]);
   state.items = items.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
@@ -291,6 +347,7 @@ async function init() {
   byId("filter-tag").addEventListener("change", e => { state.filters.tagId = e.target.value; renderItems(); });
   byId("filter-status").addEventListener("change", e => { state.filters.status = e.target.value; renderItems(); });
   byId("sort-order").addEventListener("change", e => { state.filters.sortBy = e.target.value; renderItems(); });
+  byId("timeline-collection").addEventListener("change", renderTimeline);
   byId("drawer-close").addEventListener("click", closeDrawer);
   byId("detail-backdrop").addEventListener("click", e => { if (e.target.id === "detail-backdrop") closeDrawer(); });
   byId("drawer-status").addEventListener("change", async e => {

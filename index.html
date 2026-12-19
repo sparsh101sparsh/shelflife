@@ -15,6 +15,7 @@
     <nav class="nav-tabs" aria-label="Workspace">
       <button type="button" data-tab="library" aria-pressed="true">Library</button>
       <button type="button" data-tab="taxonomy" aria-pressed="false">Collections &amp; Tags</button>
+      <button type="button" data-tab="timeline" aria-pressed="false">Timeline</button>
     </nav>
   </header>
   <main>
@@ -77,6 +78,15 @@
       </section>
     </section>
     <section id="tab-taxonomy" hidden>
+    <section id="tab-timeline" hidden>
+      <section class="panel" aria-labelledby="timeline-heading">
+        <div class="drawer-head">
+          <h2 id="timeline-heading">Archive timeline</h2>
+          <select id="timeline-collection" aria-label="Filter timeline by collection"><option value="">All collections</option></select>
+        </div>
+        <div id="timeline-container"></div>
+      </section>
+    </section>
       <div class="split-grid">
         <section class="panel" aria-labelledby="col-heading">
           <h2 id="col-heading">Collections</h2>
