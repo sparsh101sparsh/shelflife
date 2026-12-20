@@ -405,16 +405,16 @@ function renderStats() {
   }
 }
 
-async function init() {
-  const [items, collections, tags, notes, revisits] = await Promise.all([
+function renderAll() {
+  renderTaxonomyControls();
   renderFilterSelects();
-    listStore("items"),
-    listStore("collections"),
+  renderTaxonomyLists();
+  renderItems();
   renderTimeline();
   renderMemoryLane();
   renderStats();
-    listStore("tags"),
-  ]);
+}
+
 function applyPrefs(prefs) {
   state.revisitIntervalDays = prefs.revisitIntervalDays;
   state.backupPrefix = prefs.backupPrefix;
@@ -425,25 +425,36 @@ function applyPrefs(prefs) {
   byId("pref-prefix").value = prefs.backupPrefix;
 }
 
+async function init() {
+  const [items, collections, tags, notes, revisits] = await Promise.all([
+    listStore("items"),
+    listStore("collections"),
+    listStore("tags"),
+    listStore("notes"),
+    listStore("revisits"),
+  ]);
   state.items = items.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
   state.collections = collections.sort((a, b) => a.name.localeCompare(b.name));
   state.tags = tags.sort((a, b) => a.name.localeCompare(b.name));
+  state.notes = notes;
+  state.revisits = revisits;
+  applyPrefs(loadPreferences());
   renderAll();
 
-    listStore("notes"),
-    listStore("revisits"),
   for (const btn of document.querySelectorAll("[data-tab]")) {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   }
 
-  state.notes = notes;
-  state.revisits = revisits;
-  applyPrefs(loadPreferences());
   byId("collection-form").addEventListener("submit", async event => {
     event.preventDefault();
     const col = createCollectionRecord(byId("collection-name").value);
     if (!col) return;
     await putRecord("collections", col);
+    state.collections.push(col);
+    state.collections.sort((a, b) => a.name.localeCompare(b.name));
+    event.target.reset();
+    renderAll();
+  });
   byId("filter-query").addEventListener("input", e => { state.filters.query = e.target.value; renderItems(); });
   byId("filter-collection").addEventListener("change", e => { state.filters.collectionId = e.target.value; renderItems(); });
   byId("filter-tag").addEventListener("change", e => { state.filters.tagId = e.target.value; renderItems(); });
@@ -544,11 +555,6 @@ function applyPrefs(prefs) {
     renderDrawer();
     renderItems();
   });
-    state.collections.push(col);
-    state.collections.sort((a, b) => a.name.localeCompare(b.name));
-    event.target.reset();
-    renderAll();
-  });
 
   byId("tag-form").addEventListener("submit", async event => {
     event.preventDefault();
@@ -597,9 +603,4 @@ function applyPrefs(prefs) {
 }
 
 init();
-function renderAll() {
-  renderTaxonomyControls();
-  renderTaxonomyLists();
-  renderItems();
-}
 
