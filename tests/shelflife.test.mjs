@@ -88,3 +88,16 @@ test("preferences clamp out-of-bounds values", () => {
   assert.equal(p.revisitIntervalDays, 365);
   assert.equal(p.backupPrefix, "mybadprefix");
 });
+
+
+test("search filters by medium and year range and sorts by creator or year", () => {
+  const items = [
+    { id: "1", title: "Dune", creator: "Frank Herbert", medium: "Book", year: 1965, status: "active", createdAt: "2026-01-01T00:00:00Z" },
+    { id: "2", title: "Arrival", creator: "Denis Villeneuve", medium: "Film", year: 2016, status: "active", createdAt: "2026-01-02T00:00:00Z" },
+    { id: "3", title: "Foundation", creator: "Isaac Asimov", medium: "Book", year: 1951, status: "archived", createdAt: "2026-01-03T00:00:00Z" },
+  ];
+  const books = filterAndSortItems(items, { medium: "book", yearFrom: 1950, yearTo: 1970, sortBy: "year" });
+  assert.deepEqual(books.map(x => x.id), ["1", "3"]);
+  const byCreator = filterAndSortItems(items, { sortBy: "creator" });
+  assert.deepEqual(byCreator.map(x => x.id), ["2", "1", "3"]);
+});
