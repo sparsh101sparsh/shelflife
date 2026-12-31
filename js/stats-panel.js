@@ -23,3 +23,27 @@ export function computeArchiveStats({ items, collections, tags, notes, revisits 
     revisitedItems,
   };
 }
+
+
+export function computeMediumBreakdown(items) {
+  const counts = new Map();
+  for (const item of items || []) {
+    const label = String(item?.medium || "Unknown").trim() || "Unknown";
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+export function computeDecadeBreakdown(items) {
+  const counts = new Map();
+  for (const item of items || []) {
+    const yr = item?.year;
+    const label = Number.isInteger(yr) ? `${Math.floor(yr / 10) * 10}s` : "Undated";
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}

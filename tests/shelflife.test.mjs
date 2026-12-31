@@ -8,6 +8,7 @@ import { buildTimelineEvents, groupEventsByMonth } from "../js/timeline-view.js"
 import { pickMemoryLaneItems } from "../js/memory-lane.js";
 import { applyBackupPlan, buildBackupPayload, parseBackupText, previewBackupRestore } from "../js/backup-manager.js";
 import { clampPreferences } from "../js/preferences.js";
+import { computeMediumBreakdown, computeDecadeBreakdown } from "../js/stats-panel.js";
 
 test("item validation rejects empty title and out-of-range year", () => {
   assert.equal(validateItemInput({ title: "   " }).ok, false);
@@ -100,4 +101,20 @@ test("search filters by medium and year range and sorts by creator or year", () 
   assert.deepEqual(books.map(x => x.id), ["1", "3"]);
   const byCreator = filterAndSortItems(items, { sortBy: "creator" });
   assert.deepEqual(byCreator.map(x => x.id), ["2", "1", "3"]);
+});
+
+test("stats breakdown aggregates mediums and decades deterministically", () => {
+  const items = [
+    { id: "1", title: "A", medium: "Book", year: 1965 },
+    { id: "2", title: "B", medium: "Book", year: 1969 },
+    { id: "3", title: "C", medium: "Film", year: null },
+  ];
+  assert.deepEqual(computeMediumBreakdown(items), [
+    { label: "Book", count: 2 },
+    { label: "Film", count: 1 },
+  ]);
+  assert.deepEqual(computeDecadeBreakdown(items), [
+    { label: "1960s", count: 2 },
+    { label: "Undated", count: 1 },
+  ]);
 });
