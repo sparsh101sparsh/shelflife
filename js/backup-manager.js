@@ -72,3 +72,26 @@ export function applyBackupPlan(current, incoming, mode = "merge") {
   }
   return result;
 }
+
+
+export function escapeCsvCell(value) {
+  const str = String(value ?? "");
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function exportItemsCsv(items, collections = [], tags = []) {
+  const colById = new Map((collections || []).map(c => [c.id, c.name]));
+  const tagById = new Map((tags || []).map(t => [t.id, t.name]));
+  const header = ["id", "title", "creator", "medium", "status", "year", "collection", "tags"];
+  const rows = [header.join(",")];
+  for (const item of items || []) {
+    const colName = item.collectionId ? (colById.get(item.collectionId) || "") : "";
+    const tagNames = (item.tagIds || []).map(id => tagById.get(id)).filter(Boolean).join("; ");
+    const row = [item.id, item.title, item.creator || "", item.medium || "", item.status || "", item.year ?? "", colName, tagNames];
+    rows.push(row.map(escapeCsvCell).join(","));
+  }
+  return rows.join("\n");
+}

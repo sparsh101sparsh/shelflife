@@ -9,6 +9,7 @@ import { pickMemoryLaneItems } from "../js/memory-lane.js";
 import { applyBackupPlan, buildBackupPayload, parseBackupText, previewBackupRestore } from "../js/backup-manager.js";
 import { clampPreferences } from "../js/preferences.js";
 import { computeMediumBreakdown, computeDecadeBreakdown } from "../js/stats-panel.js";
+import { escapeCsvCell, exportItemsCsv } from "../js/backup-manager.js";
 
 test("item validation rejects empty title and out-of-range year", () => {
   assert.equal(validateItemInput({ title: "   " }).ok, false);
@@ -117,4 +118,16 @@ test("stats breakdown aggregates mediums and decades deterministically", () => {
     { label: "1960s", count: 2 },
     { label: "Undated", count: 1 },
   ]);
+});
+
+test("csv export escapes special characters and resolves collection and tag names", () => {
+  assert.equal(escapeCsvCell('hello, "world"'), '"hello, ""world"""');
+  const csv = exportItemsCsv(
+    [{ id: "i1", title: "Dune, Part 1", creator: "Herbert", medium: "Book", status: "active", year: 1965, collectionId: "c1", tagIds: ["t1", "t2"] }],
+    [{ id: "c1", name: "Sci-Fi" }],
+    [{ id: "t1", name: "Classic" }, { id: "t2", name: "Favorite" }],
+  );
+  const lines = csv.split("\n");
+  assert.equal(lines.length, 2);
+  assert.equal(lines[1], 'i1,"Dune, Part 1",Herbert,Book,active,1965,Sci-Fi,Classic; Favorite');
 });
