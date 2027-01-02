@@ -116,3 +116,10 @@ for (const rec of incList) {
   else updated++;
 }
 ```
+
+# Upcoming
+- wire the `yearFrom`/`yearTo` and `medium` filters plus `creator`/`year` sort options directly into the library toolbar controls
+- render medium and decade breakdown bars inside the archive stats panel
+- add a one-click csv download button in the backup tab using `exportItemsCsv`
+- bulk-edit collections and tags across multiple selected archive items
+- optional keyboard navigation (`j`/`k`) across library cards and timeline entries
