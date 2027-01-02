@@ -14,6 +14,16 @@ four saved items across books and films with archive statistics, colored tag chi
 
 
 # How to Run/Test
+## Use Online
+- open the live site on [github pages](https://sparsh101sparsh.github.io/shelflife/) in any modern browser
+- everything stays in your own browser storage (indexeddb and localstorage), so no account or server is needed
+## Download
+- grab the source zip from the [latest release](https://github.com/sparsh101sparsh/shelflife/releases/latest) (Source code (zip) under Assets)
+- unzip the folder, open a terminal inside it, and start a local static server:
+```
+python3 -m http.server 8080
+```
+- open `http://localhost:8080` in your browser (es modules wont load over file:// urls)
 ## Run & Build locally
 1. clone the repository and enter the folder:
 ```
